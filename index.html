@@ -588,6 +588,7 @@ function exportar(){
 $("#fBackup").onchange = async e => {
   try{ const obj = JSON.parse(await e.target.files[0].text()); let n=0;
     for(const c of COLS) for(const [id,d] of Object.entries(obj[c]||{})){ const dd={...d}; for(const k in dd) if(dd[k]===undefined) dd[k]=null; await store.col(c).doc(id).set(dd); n++; }
+    for(const [c,ids] of Object.entries(obj.remover||{})) if(COLS.includes(c)) for(const id of ids){ await store.col(c).doc(id).delete(); }
     toast(`Backup importado: ${n} registros`); closeSheet();
   }catch(err){ console.error(err); toast("Arquivo de backup inválido."); }
   e.target.value="";
