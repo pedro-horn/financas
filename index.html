@@ -641,9 +641,13 @@ async function firebaseStore(cfg){
   const user = await new Promise(res=>{ const off=A.onAuthStateChanged(auth,u=>{ off(); res(u); }); });
   if(!user){
     $("#login").classList.add("on");
-    $("#loginBtn").onclick = async ()=>{ const prov=new A.GoogleAuthProvider(); const sa=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone;
-      try{ if(sa) await A.signInWithRedirect(auth,prov); else { await A.signInWithPopup(auth,prov); location.reload(); } }
-      catch(e){ if(String(e.code).includes("popup")) await A.signInWithRedirect(auth,prov); else $("#loginErr").textContent="Erro ao entrar: "+(e.code||e.message); } };
+    $("#loginBtn").onclick = async ()=>{ const prov=new A.GoogleAuthProvider(); prov.setCustomParameters({prompt:"select_account"});
+      $("#loginErr").textContent="";
+      try{ await A.signInWithPopup(auth,prov); location.reload(); }
+      catch(e){ const c=String(e.code||"");
+        if(c.includes("popup-blocked")||c.includes("operation-not-supported")) { try{ await A.signInWithRedirect(auth,prov); }catch(e2){ $("#loginErr").textContent="Erro ao entrar: "+(e2.code||e2.message); } }
+        else if(c.includes("popup-closed")||c.includes("cancelled-popup")) $("#loginErr").textContent="Login cancelado. Tente de novo.";
+        else $("#loginErr").textContent="Erro ao entrar: "+(c||e.message); } };
     return null;
   }
   window.__user = user.email;
