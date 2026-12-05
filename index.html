@@ -634,7 +634,7 @@ async function firebaseStore(cfg){
   const V="12.19.0", base=`https://www.gstatic.com/firebasejs/${V}/`;
   const [{initializeApp}, A, F] = await Promise.all([import(base+"firebase-app.js"), import(base+"firebase-auth.js"), import(base+"firebase-firestore.js")]);
   const app = initializeApp(cfg);
-  if(CFG.appCheckSiteKey){ try{ const AC = await import(base+"firebase-app-check.js"); AC.initializeAppCheck(app,{provider:new AC.ReCaptchaEnterpriseProvider(CFG.appCheckSiteKey), isTokenAutoRefreshEnabled:true}); }catch(e){ console.warn("App Check", e); } }
+  if(CFG.appCheckSiteKey){ try{ const AC = await import(base+"firebase-app-check.js"); const Prov = CFG.appCheckTipo==="enterprise" ? AC.ReCaptchaEnterpriseProvider : AC.ReCaptchaV3Provider; AC.initializeAppCheck(app,{provider:new Prov(CFG.appCheckSiteKey), isTokenAutoRefreshEnabled:true}); }catch(e){ console.warn("App Check", e); } }
   const auth = A.getAuth(app);
   let db; try{ db = F.initializeFirestore(app,{localCache:F.persistentLocalCache()}); }catch(e){ db = F.getFirestore(app); }
   try{ await A.getRedirectResult(auth); }catch(e){ $("#loginErr").textContent="Não foi possível entrar: "+(e.code||e.message); }

@@ -12,6 +12,7 @@ window.APP_CONFIG = {
   },
   // Modelo do Gemini usado na aba Pergunte e na leitura de comprovantes
   modeloIA: "gemini-2.5-flash",
-  // Chave do reCAPTCHA Enterprise para o App Check (exigido pelo Firebase AI Logic). Deixe "" se não usar.
-  appCheckSiteKey: ""
+  // App Check (exigido pelo Firebase AI Logic): chave de SITE do reCAPTCHA v3 (é pública). Deixe "" se não usar.
+  appCheckSiteKey: "",
+  appCheckTipo: "v3"
 };
