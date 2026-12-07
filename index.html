@@ -461,7 +461,7 @@ async function perguntar(q){
   hist.push({eu:1,t:q}); hist.push({t:"Pensando…"}); renderChat();
   try{
     if(!ai) throw new Error(aiErr||"IA indisponível no modo local.");
-    const model = ai.getGenerativeModel(ai.inst, {model: CFG.modeloIA || "gemini-2.5-flash", systemInstruction:"Você é o assistente financeiro pessoal do usuário, dentro do app de finanças dele. Responda em português do Brasil, curto e direto (até 6 linhas), com valores em R$. Use SOMENTE os dados fornecidos; se não houver dado, diga que não encontrou. Valores negativos são saídas. Categorias do tipo neutro não contam como renda nem gasto. Não dê recomendação de investimento."});
+    const model = ai.getGenerativeModel(ai.inst, {model: CFG.modeloIA || "gemini-3.8-flash", systemInstruction:"Você é o assistente financeiro pessoal do usuário, dentro do app de finanças dele. Responda em português do Brasil, curto e direto (até 6 linhas), com valores em R$. Use SOMENTE os dados fornecidos; se não houver dado, diga que não encontrou. Valores negativos são saídas. Categorias do tipo neutro não contam como renda nem gasto. Não dê recomendação de investimento."});
     const conversa = hist.slice(0,-2).slice(-6).map(m=>(m.eu?"Usuário: ":"Assistente: ")+m.t).join("\n");
     const r = await model.generateContent(`DADOS:\n${contextoIA()}\n\nCONVERSA ANTERIOR:\n${conversa}\n\nPERGUNTA: ${q}`);
     hist[hist.length-1] = {t:r.response.text().trim()};
@@ -473,18 +473,27 @@ $("#askForm").onsubmit = e => { e.preventDefault(); const q=$("#pergunta").value
 async function lerFoto(file){
   if(!ai){ toast(aiErr||"A leitura por IA funciona depois que o Firebase estiver conectado."); sheetLanc(null); return; }
   toast("Lendo o comprovante…");
-  const b64 = await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(String(fr.result).split(",")[1]); fr.readAsDataURL(file); });
+  // reduz a foto (iPhone manda HEIC/fotos grandes) para um JPEG leve
+  let b64, mime="image/jpeg";
   try{
-    const model = ai.getGenerativeModel(ai.inst, {model: CFG.modeloIA || "gemini-2.5-flash", generationConfig:{responseMimeType:"application/json"}});
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1600/Math.max(bmp.width,bmp.height));
+    const cv = document.createElement("canvas"); cv.width=Math.round(bmp.width*k); cv.height=Math.round(bmp.height*k);
+    cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);
+    b64 = cv.toDataURL("image/jpeg",0.85).split(",")[1];
+  }catch(e){ mime=file.type||"image/jpeg"; b64 = await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(String(fr.result).split(",")[1]); fr.readAsDataURL(file); }); }
+  try{
+    const model = ai.getGenerativeModel(ai.inst, {model: CFG.modeloIA || "gemini-3.8-flash", generationConfig:{responseMimeType:"application/json"}});
     const lista = S.categorias.filter(c=>c.tipo!=="neutro").map(c=>`${c.id}=${c.nome}`).join(", ");
-    const r = await model.generateContent([{inlineData:{mimeType:file.type||"image/jpeg", data:b64}}, `Leia este comprovante/recibo brasileiro e devolva JSON {"valor":número positivo,"tipo":"saida" ou "entrada","data":"AAAA-MM-DD" ou null,"descricao":"nome curto do estabelecimento ou pessoa","categoria":um id desta lista: ${lista}}. Hoje é ${hoje()}.`]);
-    const j = JSON.parse(r.response.text());
+    const r = await model.generateContent([{inlineData:{mimeType:mime, data:b64}}, `Leia este comprovante/recibo brasileiro e devolva JSON {"valor":número positivo,"tipo":"saida" ou "entrada","data":"AAAA-MM-DD" ou null,"descricao":"nome curto do estabelecimento ou pessoa","categoria":um id desta lista: ${lista}}. Hoje é ${hoje()}.`]);
+    const txt = r.response.text().replace(/```json|```/g,"").trim();
+    const j = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}")+1));
     sheetLanc(null);
     $("#lV").value = String(j.valor||"").replace(".",","); $("#lD").value = j.descricao||""; if(j.data) $("#lDt").value=j.data;
     if(j.tipo==="entrada") $$("#sgTipo button")[1].click();
     if(j.categoria && cat(j.categoria)) $("#lC").value=j.categoria;
     toast("Confere os dados e salva");
-  }catch(e){ console.error(e); toast("Não consegui ler a foto. Preenche à mão."); sheetLanc(null); }
+  }catch(e){ console.error(e); sheetLanc(null); toast("Não consegui ler a foto ("+String(e.message||e).slice(0,90)+"). Preenche à mão."); }
 }
 $("#fFoto").onchange = e => { const f=e.target.files[0]; if(f){ closeSheet(); lerFoto(f); } e.target.value=""; };
 
